@@ -51,10 +51,8 @@ public class BluetoothPrinter {
     void showSettings() {
         String[] items = {
             "Pilih printer Bluetooth" + (printerName().isEmpty() ? " (belum dipilih)" : " (" + printerName() + ")"),
-            "Test print",
-            "Ukuran kertas: " + paperWidth() + " mm",
-            "Cetak otomatis: " + (autoPrint() ? "AKTIF" : "NONAKTIF"),
-            "Jumlah salinan: " + copies()
+            "Test print koneksi Bluetooth",
+            "Pengaturan kop/bawah nota dan mode cetak via Web"
         };
         new AlertDialog.Builder(activity)
             .setTitle("Printer Bluetooth Techtona")
@@ -62,12 +60,12 @@ public class BluetoothPrinter {
                 switch(which) {
                     case 0: choosePrinter(); break;
                     case 1: testPrint(); break;
-                    case 2: choosePaper(); break;
-                    case 3:
-                        prefs.edit().putBoolean("bt_auto", !autoPrint()).apply();
-                        showSettings();
+                    case 2:
+                        new AlertDialog.Builder(activity)
+                            .setTitle("Pengaturan dari Web")
+                            .setMessage("Login sebagai Admin pada POS: Perangkat → Printer Bridge. Pilih user, isi Kop Nota, Bawah Nota dan Mode Cetak Otomatis / Manual / Tidak Cetak. Simpan. Kertas dan jumlah copy juga mengikuti setting di web.")
+                            .setPositiveButton("OK",null).show();
                         break;
-                    case 4: chooseCopies(); break;
                 }
             }).setNegativeButton("Tutup",null).show();
     }
