@@ -189,15 +189,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface public int getPaperWidth(){return btPrinter.paperWidth();}
         @JavascriptInterface public int getCopies(){return btPrinter.copies();}
         @JavascriptInterface public void printText(String id,String text,int copies) {
-            final Uri page=Uri.parse(target.getUrl()==null?"":target.getUrl());
-            final Uri configured=Uri.parse(home());
-            if (!"https".equalsIgnoreCase(page.getScheme())
-                || configured.getHost()==null
-                || !configured.getHost().equalsIgnoreCase(page.getHost())) {
-                resolve(id,false,"Sumber print tidak diizinkan.",target);
-                return;
-            }
-            btPrinter.send(text,copies,(ok,msg)->resolve(id,ok,msg,target));
+            runOnUiThread(() -> {
+                final Uri page=Uri.parse(target.getUrl()==null?"":target.getUrl());
+                final Uri configured=Uri.parse(home());
+                if (!"https".equalsIgnoreCase(page.getScheme())
+                    || configured.getHost()==null
+                    || !configured.getHost().equalsIgnoreCase(page.getHost())) {
+                    resolve(id,false,"Sumber print tidak diizinkan.",target);
+                    return;
+                }
+                btPrinter.send(text,copies,(ok,msg)->resolve(id,ok,msg,target));
+            });
         }
     }
     private void resolve(String id,boolean ok,String msg,WebView target) {
