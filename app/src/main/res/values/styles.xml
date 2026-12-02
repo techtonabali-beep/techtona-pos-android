@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="Theme.Techtona" parent="android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:statusBarColor">#102039</item>
+    <item name="android:navigationBarColor">#102039</item>
+    <item name="android:colorAccent">#2563EB</item>
+    <item name="android:windowLightNavigationBar">false</item>
+  </style>
+</resources>
