@@ -24,6 +24,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private PermissionRequest cameraRequest;
     private long backPressedAt;
+    private BluetoothPrinter btPrinter;
 
     private int dp(int n) { return (int)(getResources().getDisplayMetrics().density*n+0.5f); }
     private boolean validUrl(String url) {
@@ -37,6 +38,7 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         settings = getSharedPreferences("techtona", MODE_PRIVATE);
+        btPrinter = new BluetoothPrinter(this,settings);
         if(settings.getBoolean("landscape", true))
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);
@@ -114,7 +116,22 @@ public class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=26) w.setSafeBrowsingEnabled(true);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(view,false);
+        view.addJavascriptInterface(new NativePrinterApi(view),"TechtonaAndroid");
         view.setWebViewClient(new WebViewClient(){
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req) {
+                Uri u=req.getUrl();
+                String trusted=Uri.parse(home()).getHost();
+                if ("https".equalsIgnoreCase(u.getScheme())
+                    && trusted!=null && trusted.equalsIgnoreCase(u.getHost())
+                    && u.getPath()!=null && u.getPath().endsWith("/assets/js/printer_bridge_client.js")) {
+                    try {
+                        java.io.InputStream script=getAssets().open("native_printer_bridge.js");
+                        return new WebResourceResponse("application/javascript","UTF-8",200,"OK",
+                            java.util.Collections.singletonMap("Cache-Control","no-store"),script);
+                    }catch(Exception ex){ android.util.Log.e("Techtona","Native print script unavailable",ex); }
+                }
+                return super.shouldInterceptRequest(v,req);
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req) {
                 Uri uri=req.getUrl();
                 String scheme=uri.getScheme();
@@ -164,6 +181,36 @@ public class MainActivity extends Activity {
         });
         view.setDownloadListener((url,agent,disposition,mime,length)->download(url,agent,disposition,mime));
     }
+    private class NativePrinterApi {
+        private final WebView target;
+        NativePrinterApi(WebView target){this.target=target;}
+        @JavascriptInterface public String getPrinterName(){return btPrinter.printerName();}
+        @JavascriptInterface public boolean isAutoPrint(){return btPrinter.autoPrint();}
+        @JavascriptInterface public int getPaperWidth(){return btPrinter.paperWidth();}
+        @JavascriptInterface public int getCopies(){return btPrinter.copies();}
+        @JavascriptInterface public void printText(String id,String text,int copies) {
+            final Uri page=Uri.parse(target.getUrl()==null?"":target.getUrl());
+            final Uri configured=Uri.parse(home());
+            if (!"https".equalsIgnoreCase(page.getScheme())
+                || configured.getHost()==null
+                || !configured.getHost().equalsIgnoreCase(page.getHost())) {
+                resolve(id,false,"Sumber print tidak diizinkan.",target);
+                return;
+            }
+            btPrinter.send(text,copies,(ok,msg)->resolve(id,ok,msg,target));
+        }
+    }
+    private void resolve(String id,boolean ok,String msg,WebView target) {
+        runOnUiThread(()->{
+            try {
+                String script="window.__TechtonaBTResolved("
+                    + org.json.JSONObject.quote(id==null?"":id)+","
+                    +(ok?"true":"false")+","
+                    +org.json.JSONObject.quote(msg==null?"":msg)+");";
+                target.evaluateJavascript(script,null);
+            }catch(Exception ignored){}
+        });
+    }
     private void cameraPermission(PermissionRequest req) {
         String requested=req.getOrigin()==null?null:req.getOrigin().getHost();
         String allowed=Uri.parse(home()).getHost();
@@ -180,6 +227,11 @@ public class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
         super.onRequestPermissionsResult(code,permissions,results);
+        if(code==BluetoothPrinter.BLUETOOTH_PERMISSION_REQUEST) {
+            if(results.length>0 && results[0]==PackageManager.PERMISSION_GRANTED)
+                new AlertDialog.Builder(this).setMessage("Izin Bluetooth diberikan. Pilih printer dari Menu APK → Printer Bluetooth.").setPositiveButton("OK",null).show();
+            else Toast.makeText(this,"Izin Nearby devices diperlukan untuk mencetak.",Toast.LENGTH_LONG).show();
+        }
         if(code==CAMERA_PERMISSION && cameraRequest!=null){
             if(results.length>0 && results[0]==PackageManager.PERMISSION_GRANTED)
                 cameraRequest.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
@@ -227,13 +279,14 @@ public class MainActivity extends Activity {
         }
     }
     private void showMenu() {
-        String[] opts={"Buka POS","Ganti URL","Cetak ke PDF","Rotasi layar"};
+        String[] opts={"Buka POS","Printer Bluetooth","Ganti URL","Cetak ke PDF","Rotasi layar"};
         new AlertDialog.Builder(this).setTitle("Techtona POS")
             .setItems(opts,(d,n)->{
                 if(n==0)web.loadUrl(home());
-                if(n==1)editUrl();
-                if(n==2)((PrintManager)getSystemService(PRINT_SERVICE)).print("Techtona POS",web.createPrintDocumentAdapter("Techtona POS"),null);
-                if(n==3) {
+                if(n==1)btPrinter.showSettings();
+                if(n==2)editUrl();
+                if(n==3)((PrintManager)getSystemService(PRINT_SERVICE)).print("Techtona POS",web.createPrintDocumentAdapter("Techtona POS"),null);
+                if(n==4) {
                     boolean landscape=!settings.getBoolean("landscape",true);
                     settings.edit().putBoolean("landscape",landscape).apply();
                     setRequestedOrientation(landscape?ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
@@ -266,6 +319,7 @@ public class MainActivity extends Activity {
         if(fileCallback!=null)fileCallback.onReceiveValue(null);
         if(cameraRequest!=null)cameraRequest.deny();
         if(web!=null){frame.removeView(web);web.destroy();}
+        if(btPrinter!=null)btPrinter.close();
         super.onDestroy();
     }
 }
