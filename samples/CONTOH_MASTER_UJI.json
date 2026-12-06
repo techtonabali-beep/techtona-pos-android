@@ -1,0 +1,54 @@
+{
+  "products": [
+    {
+      "id": 1004,
+      "kode_barang": "DEMO-1004",
+      "barcode": "DEMO1004",
+      "nama_barang": "CONTOH KAOS - DATA UJI",
+      "kategori": "DEMO",
+      "satuan": "PCS",
+      "kelola_stok": 1,
+      "boleh_stok_minus": 0,
+      "stok": 20,
+      "harga_jual": 25000,
+      "harga_grosir": 22000,
+      "diskon": 0,
+      "status": 1
+    },
+    {
+      "id": 1005,
+      "kode_barang": "DEMO-1005",
+      "barcode": "DEMO1005",
+      "nama_barang": "CONTOH BARANG STOK MINUS",
+      "kategori": "DEMO",
+      "satuan": "PCS",
+      "kelola_stok": 1,
+      "boleh_stok_minus": 1,
+      "stok": 0,
+      "harga_jual": 10000,
+      "harga_grosir": 9000,
+      "diskon": 0,
+      "status": 1
+    }
+  ],
+  "units": [
+    {
+      "id": 901,
+      "id_barang": 1004,
+      "nama_satuan": "DUS",
+      "is_dasar": 0,
+      "faktor_konversi": 12,
+      "barcode": "DUS-DEMO-1004",
+      "harga_jual": 280000,
+      "harga_grosir": 260000
+    }
+  ],
+  "customers": [
+    {
+      "id": 10,
+      "nama_pelanggan": "MEMBER DEMO",
+      "jenis_kartu": "member",
+      "diskon_persen": 5
+    }
+  ]
+}
