@@ -3,6 +3,7 @@ package com.techtona.poswebview;
 import android.app.*;
 import android.os.*;
 import android.content.*;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.view.*;
