@@ -14,7 +14,12 @@ import android.widget.*;
 import android.text.InputType;
 
 public class MainActivity extends Activity {
-    private static final String DEFAULT_URL = "https://techtonabalideveloped.com/pos_fashion/public/";
+
+    private static final String SITE_BASE = "https://techtonabalideveloped.com/pos_fashion/public";
+    private static final String DEFAULT_URL = SITE_BASE + "/penjualan-apotik";
+    private LinearLayout navBar;
+    private boolean showWebSidebar = false;
+
     private static final int PICK_FILE = 42, CAMERA_PERMISSION = 43;
     private WebView web;
     private FrameLayout frame;
@@ -34,11 +39,12 @@ public class MainActivity extends Activity {
                 && u.getHost().length()>0 && u.getEncodedUserInfo()==null;
         } catch(Exception e) { return false; }
     }
-    private String home() { return settings.getString("url", DEFAULT_URL); }
+    private String home() { return DEFAULT_URL; }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         settings = getSharedPreferences("techtona", MODE_PRIVATE);
         btPrinter = new BluetoothPrinter(this,settings);
+        showWebSidebar = settings.getBoolean("show_web_sidebar",false);
         if(settings.getBoolean("landscape", true))
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);
@@ -48,20 +54,17 @@ public class MainActivity extends Activity {
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setBackgroundColor(Color.rgb(15,31,56));
         setContentView(layout);
-        LinearLayout bar = new LinearLayout(this);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(8),dp(2),dp(8),dp(2));
-        bar.setBackgroundColor(Color.rgb(15,31,56));
-        layout.addView(bar,new LinearLayout.LayoutParams(-1,dp(43)));
-        TextView title = new TextView(this);
-        title.setText("TECHTONA POS");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(14);
-        title.setTypeface(null,1);
-        bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        addAction(bar,"Home",()->web.loadUrl(home()));
-        addAction(bar,"Refresh",()->web.reload());
-        addAction(bar,"Menu",()->showMenu());
+        navBar = new LinearLayout(this);
+        navBar.setGravity(Gravity.CENTER_VERTICAL);
+        navBar.setPadding(dp(4),dp(2),dp(4),dp(2));
+        navBar.setBackgroundColor(Color.rgb(15,31,56));
+        layout.addView(navBar,new LinearLayout.LayoutParams(-1,dp(44)));
+        addTab("PENJUALAN","/penjualan-apotik");
+        addTab("DATA JUAL","/penjualan-apotik/data");
+        addTab("PENDING","/penjualan-apotik/pending");
+        addTab("MUTASI","/penjualan-toko/data");
+        addToolbarAction("↻",()->web.reload());
+        addToolbarAction("⋮",()->showMenu());
         frame = new FrameLayout(this);
         layout.addView(frame,new LinearLayout.LayoutParams(-1,0,1));
         web = new WebView(this);
@@ -89,15 +92,59 @@ public class MainActivity extends Activity {
         String target=home();
         web.loadUrl(validUrl(target)?target:DEFAULT_URL);
     }
-    private void addAction(LinearLayout bar,String name,Runnable action) {
+    private void addTab(String title,String route) {
         TextView b = new TextView(this);
-        b.setText(name);
+        b.setText(title);
         b.setTextColor(Color.WHITE);
+        b.setTextSize(11);
+        b.setTypeface(null,1);
         b.setGravity(Gravity.CENTER);
-        b.setTextSize(12);
-        b.setPadding(dp(8),0,dp(8),0);
-        bar.addView(b,new LinearLayout.LayoutParams(-2,dp(42)));
+        b.setTag(route);
+        b.setPadding(dp(3),0,dp(3),0);
+        navBar.addView(b,new LinearLayout.LayoutParams(0,dp(40),1f));
+        b.setOnClickListener(v->web.loadUrl(SITE_BASE+route));
+    }
+    private void addToolbarAction(String text,Runnable action) {
+        TextView b = new TextView(this);
+        b.setText(text);
+        b.setTextColor(Color.WHITE);
+        b.setTextSize(21);
+        b.setGravity(Gravity.CENTER);
+        navBar.addView(b,new LinearLayout.LayoutParams(dp(45),dp(40)));
         b.setOnClickListener(v->action.run());
+    }
+    private void highlightTab(String url) {
+        if(navBar==null)return;
+        String path=Uri.parse(url).getPath();
+        if(path==null)return;
+        String active=path.contains("/penjualan-toko/data")?"/penjualan-toko/data":
+           path.contains("/penjualan-apotik/pending")?"/penjualan-apotik/pending":
+           path.contains("/penjualan-apotik/data")?"/penjualan-apotik/data":
+           path.contains("/penjualan-apotik")?"/penjualan-apotik":"";
+        for(int i=0;i<navBar.getChildCount();i++){
+            View v=navBar.getChildAt(i);
+            if(!(v instanceof TextView)||!(v.getTag() instanceof String))continue;
+            boolean selected=v.getTag().equals(active);
+            v.setBackgroundColor(selected?Color.rgb(32,92,178):Color.TRANSPARENT);
+            ((TextView)v).setTextColor(selected?Color.WHITE:Color.rgb(208,220,237));
+        }
+    }
+    private void styleWebContent(WebView view) {
+        if(view==null || view.getUrl()==null)return;
+        if(!"techtonabalideveloped.com".equalsIgnoreCase(Uri.parse(view.getUrl()).getHost()))return;
+        String css = ".modal-dialog{max-height:calc(100dvh - 18px)!important;margin-top:8px!important;margin-bottom:8px!important;}"
+          +".modal-content{max-height:calc(100dvh - 24px)!important;display:flex!important;flex-direction:column!important;}"
+          +".modal-dialog>form,.modal-content>form{max-height:inherit!important;min-height:0!important;display:flex!important;flex-direction:column!important;}"
+          +".modal-body{overflow-y:auto!important;overscroll-behavior:contain!important;min-height:0!important;flex:1 1 auto!important;}"
+          +".modal-header,.modal-footer{flex-shrink:0!important;}"
+          +"@supports not (height:100dvh){.modal-content{max-height:calc(100vh - 24px)!important;}}";
+        if(!showWebSidebar)css += ".main-sidebar{display:none!important;}"
+          +".content-wrapper,.main-header,.main-footer{margin-left:0!important;}"
+          +".content-wrapper{min-height:0!important;}";
+        String script="(function(){var s=document.getElementById('techtona-kasir-ui');"
+          +"if(!s){s=document.createElement('style');s.id='techtona-kasir-ui';document.head.appendChild(s);}"
+          +"s.textContent="+org.json.JSONObject.quote(css)+";})();";
+        view.evaluateJavascript(script,null);
     }
     private void configure(WebView view,boolean popup) {
         WebSettings w=view.getSettings();
@@ -135,7 +182,14 @@ public class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req) {
                 Uri uri=req.getUrl();
                 String scheme=uri.getScheme();
-                if("https".equalsIgnoreCase(scheme)) return false;
+                if("https".equalsIgnoreCase(scheme)) {
+                    if("techtonabalideveloped.com".equalsIgnoreCase(uri.getHost()))return false;
+                    if(req.isForMainFrame()){
+                        try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}
+                        catch(Exception e){Toast.makeText(MainActivity.this,"Tautan tidak dapat dibuka.",Toast.LENGTH_SHORT).show();}
+                    }
+                    return true;
+                }
                 if("tel".equalsIgnoreCase(scheme)||"mailto".equalsIgnoreCase(scheme)){
                     try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception e){}
                 }
@@ -147,6 +201,10 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView v,String u,Bitmap icon) {
                 if(!popup && errorView!=null)errorView.setVisibility(View.GONE);
+                if(!popup)highlightTab(u);
+            }
+            @Override public void onPageFinished(WebView v,String url) {
+                if(!popup){styleWebContent(v);highlightTab(url);}
             }
             @Override public void onReceivedError(WebView v,WebResourceRequest req,WebResourceError err) {
                 if(!popup && req.isForMainFrame() && errorView!=null) errorView.setVisibility(View.VISIBLE);
@@ -281,36 +339,26 @@ public class MainActivity extends Activity {
         }
     }
     private void showMenu() {
-        String[] opts={"Buka POS","Printer Bluetooth","Ganti URL","Cetak ke PDF","Rotasi layar"};
-        new AlertDialog.Builder(this).setTitle("Techtona POS")
-            .setItems(opts,(d,n)->{
-                if(n==0)web.loadUrl(home());
-                if(n==1)btPrinter.showSettings();
-                if(n==2)editUrl();
-                if(n==3)((PrintManager)getSystemService(PRINT_SERVICE)).print("Techtona POS",web.createPrintDocumentAdapter("Techtona POS"),null);
-                if(n==4) {
+        String[] opts={"Printer Bluetooth","Tampilkan/Sembunyikan Sidebar Web","Refresh","Ubah Orientasi","Cetak PDF","Tentang"};
+        new AlertDialog.Builder(this).setTitle("Techtona POS Kasir")
+            .setItems(opts,(dialog,n)->{
+                if(n==0)btPrinter.showSettings();
+                if(n==1){
+                    showWebSidebar=!showWebSidebar;
+                    settings.edit().putBoolean("show_web_sidebar",showWebSidebar).apply();
+                    styleWebContent(web);
+                }
+                if(n==2)web.reload();
+                if(n==3){
                     boolean landscape=!settings.getBoolean("landscape",true);
                     settings.edit().putBoolean("landscape",landscape).apply();
                     setRequestedOrientation(landscape?ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
                 }
+                if(n==4)((PrintManager)getSystemService(PRINT_SERVICE)).print("Techtona POS",web.createPrintDocumentAdapter("Techtona POS"),null);
+                if(n==5)new AlertDialog.Builder(this).setTitle("Techtona POS Kasir")
+                    .setMessage("Penjualan • Data Penjualan • Pending • Mutasi Barang. Tampilan dan database sama dengan website Hostinger. Login sebagai akun kasir; izin tetap diatur oleh server POS. Internet diperlukan.")
+                    .setPositiveButton("OK",null).show();
             }).show();
-    }
-    private void editUrl() {
-        EditText field=new EditText(this);
-        field.setText(home());
-        field.setSingleLine();
-        field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
-        AlertDialog box=new AlertDialog.Builder(this).setTitle("Alamat POS (HTTPS)")
-            .setView(field).setNegativeButton("Batal",null)
-            .setPositiveButton("Simpan",null).create();
-        box.setOnShowListener(v->box.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(t->{
-            String url=field.getText().toString().trim();
-            if(!validUrl(url)){field.setError("Gunakan URL HTTPS yang valid");return;}
-            settings.edit().putString("url",url).apply();
-            web.loadUrl(url);
-            box.dismiss();
-        }));
-        box.show();
     }
     @Override public void onBackPressed(){
         if(web.canGoBack()){web.goBack();return;}

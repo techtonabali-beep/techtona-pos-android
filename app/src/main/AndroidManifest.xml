@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
     <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
-    <application android:label="Techtona POS" android:theme="@style/Theme.Techtona"
+    <application android:label="Techtona POS Kasir" android:theme="@style/Theme.Techtona"
         android:usesCleartextTraffic="false" android:allowBackup="false"
         android:icon="@drawable/techtona_icon" android:roundIcon="@drawable/techtona_icon">
         <activity android:name=".MainActivity" android:exported="true"

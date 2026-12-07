@@ -1,7 +1,7 @@
-name: Build Techtona POS APK
+name: Build Techtona POS Kasir APK
 on:
   push:
-    branches: [main]
+    branches: [kasir-webview]
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,6 +27,6 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: Techtona-POS-debug-APK
+          name: Techtona-POS-KASIR-Bluetooth-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
